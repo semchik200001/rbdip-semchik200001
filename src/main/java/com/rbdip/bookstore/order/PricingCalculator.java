@@ -4,47 +4,38 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 
-/**
- * Модуль расчёта цены заказа. Намеренно почти не покрыт тестами и
- * содержит magic numbers / нечитаемые ветвления скидок - цель для
- * характеризационных тестов (ЛР2) и mutation-testing гейта PIT (ЛР5).
- */
 public class PricingCalculator {
 
+    private static final int BULK_THRESHOLD = 10;
+    private static final BigDecimal BULK_FACTOR = new BigDecimal("0.95");
+    private static final BigDecimal VIP_FACTOR = new BigDecimal("0.9");
+    private static final BigDecimal WHOLESALE_FACTOR = new BigDecimal("0.85");
+    private static final BigDecimal COUPON_FACTOR = new BigDecimal("0.8");
+    private static final BigDecimal LARGE_THRESHOLD = new BigDecimal("1000");
+    private static final BigDecimal LARGE_FACTOR = new BigDecimal("0.98");
+
     public record LineItem(BigDecimal price, int quantity) {
+        BigDecimal subtotal() {
+            BigDecimal amount = price.multiply(BigDecimal.valueOf(quantity));
+            return quantity > BULK_THRESHOLD ? amount.multiply(BULK_FACTOR) : amount;
+        }
     }
 
     public BigDecimal calculateOrderTotal(List<LineItem> items, String customerType, String couponCode) {
-        BigDecimal total = BigDecimal.ZERO;
-
-        for (LineItem item : items) {
-            BigDecimal linePrice = item.price().multiply(BigDecimal.valueOf(item.quantity()));
-            if (item.quantity() > 10) {
-                linePrice = linePrice.multiply(BigDecimal.valueOf(0.95));
-            }
-            total = total.add(linePrice);
+        BigDecimal subtotal = items.stream().map(LineItem::subtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal discounted = switch (customerType) {
+            case "vip" -> subtotal.multiply(VIP_FACTOR);
+            case "wholesale" -> subtotal.multiply(WHOLESALE_FACTOR);
+            case null, default -> subtotal;
+        };
+        BigDecimal total = switch (couponCode) {
+            case "SAVE10" -> discounted.subtract(BigDecimal.TEN);
+            case "SAVE20PERCENT" -> discounted.multiply(COUPON_FACTOR);
+            case null, default -> discounted;
+        };
+        if (total.compareTo(LARGE_THRESHOLD) > 0) {
+            total = total.multiply(LARGE_FACTOR);
         }
-
-        if ("vip".equals(customerType)) {
-            total = total.multiply(BigDecimal.valueOf(0.9));
-        } else if ("wholesale".equals(customerType)) {
-            total = total.multiply(BigDecimal.valueOf(0.85));
-        }
-
-        if ("SAVE10".equals(couponCode)) {
-            total = total.subtract(BigDecimal.TEN);
-        } else if ("SAVE20PERCENT".equals(couponCode)) {
-            total = total.multiply(BigDecimal.valueOf(0.8));
-        }
-
-        if (total.compareTo(BigDecimal.ZERO) < 0) {
-            total = BigDecimal.ZERO;
-        }
-
-        if (total.compareTo(BigDecimal.valueOf(1000)) > 0) {
-            total = total.multiply(BigDecimal.valueOf(0.98));
-        }
-
-        return total.setScale(2, RoundingMode.HALF_UP);
+        return total.max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
     }
 }
