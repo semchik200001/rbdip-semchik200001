@@ -15,14 +15,15 @@ public class PricingCalculator {
     private static final BigDecimal LARGE_FACTOR = new BigDecimal("0.98");
 
     public record LineItem(BigDecimal price, int quantity) {
-        BigDecimal subtotal() {
-            BigDecimal amount = price.multiply(BigDecimal.valueOf(quantity));
-            return quantity > BULK_THRESHOLD ? amount.multiply(BULK_FACTOR) : amount;
-        }
+    }
+
+    private static BigDecimal subtotal(LineItem item) {
+        BigDecimal amount = item.price().multiply(BigDecimal.valueOf(item.quantity()));
+        return item.quantity() > BULK_THRESHOLD ? amount.multiply(BULK_FACTOR) : amount;
     }
 
     public BigDecimal calculateOrderTotal(List<LineItem> items, String customerType, String couponCode) {
-        BigDecimal subtotal = items.stream().map(LineItem::subtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal subtotal = items.stream().map(PricingCalculator::subtotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal discounted = switch (customerType) {
             case "vip" -> subtotal.multiply(VIP_FACTOR);
             case "wholesale" -> subtotal.multiply(WHOLESALE_FACTOR);

@@ -7,6 +7,10 @@ BEGIN
        (TG_OP = 'UPDATE' AND NEW.full_name IS DISTINCT FROM OLD.full_name) THEN
         NEW.first_name := split_part(NEW.full_name, ' ', 1);
         NEW.last_name := substr(NEW.full_name, length(NEW.first_name) + 2);
+        -- Keep a trailing separator when there is no surname (distinct V2 contact).
+        IF NEW.last_name = '' THEN
+            NEW.first_name := NEW.full_name;
+        END IF;
     ELSE
         NEW.full_name := NEW.first_name ||
             CASE WHEN NEW.last_name = '' THEN '' ELSE ' ' || NEW.last_name END;

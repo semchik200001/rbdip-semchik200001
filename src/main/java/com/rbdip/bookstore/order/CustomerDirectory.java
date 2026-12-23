@@ -16,13 +16,14 @@ class CustomerDirectory {
     }
 
     Customer resolve(CreateOrderRequest request) {
-        String[] parts = request.customerFullName().strip().split(" ", 2);
+        String[] parts = request.customerFullName().split(" ", 2);
         String surname = parts.length == 1 ? "" : parts[1];
+        String firstName = surname.isEmpty() ? request.customerFullName() : parts[0];
         Long id = jdbc.queryForObject("""
                 INSERT INTO customers (first_name, last_name, address, phone) VALUES (?, ?, ?, ?)
                 ON CONFLICT (first_name, last_name, address, phone) DO UPDATE SET phone = excluded.phone
                 RETURNING id
-                """, Long.class, parts[0], surname, request.customerAddress(), request.customerPhone());
+                """, Long.class, firstName, surname, request.customerAddress(), request.customerPhone());
         return entities.getReference(Customer.class, id);
     }
 }

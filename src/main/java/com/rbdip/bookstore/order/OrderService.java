@@ -3,8 +3,8 @@ package com.rbdip.bookstore.order;
 import com.rbdip.bookstore.product.Product;
 import com.rbdip.bookstore.product.ProductRepository;
 import java.math.BigDecimal;
-import org.springframework.context.ApplicationEventPublisher;
 import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,9 +15,7 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final PricingCalculator pricingCalculator = new PricingCalculator();
-
     private final ApplicationEventPublisher events;
-
     private final CustomerDirectory customers;
 
     public OrderService(

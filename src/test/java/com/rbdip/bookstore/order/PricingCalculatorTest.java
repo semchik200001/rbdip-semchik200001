@@ -38,6 +38,13 @@ class PricingCalculatorTest {
     }
 
     @Test
+    void discountsOnlyBulkLinesBeforeApplyingCustomerCouponAndLargeOrderDiscounts() {
+        var items = List.of(new LineItem(new BigDecimal("100"), 11), new LineItem(new BigDecimal("100"), 1));
+        // (1045 + 100) * 0.90 - 10 = 1020.50, then 2% off.
+        assertThat(calculator.calculateOrderTotal(items, "vip", "SAVE10")).isEqualTo(new BigDecimal("1000.09"));
+    }
+
+    @Test
     void emptyOrderCostsZero() {
         assertThat(calculator.calculateOrderTotal(List.of(), null, null)).isEqualTo(new BigDecimal("0.00"));
     }
