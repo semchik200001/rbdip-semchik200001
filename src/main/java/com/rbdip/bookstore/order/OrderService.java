@@ -18,11 +18,15 @@ public class OrderService {
 
     private final ApplicationEventPublisher events;
 
+    private final CustomerDirectory customers;
+
     public OrderService(
+            CustomerDirectory customers,
             ApplicationEventPublisher events,
             ProductRepository productRepository,
             OrderRepository orderRepository,
             OrderItemRepository orderItemRepository) {
+        this.customers = customers;
         this.events = events;
         this.productRepository = productRepository;
         this.orderRepository = orderRepository;
@@ -35,13 +39,12 @@ public class OrderService {
         List<Selection> selections = request.items().stream().map(this::resolve).toList();
         BigDecimal total = pricingCalculator.calculateOrderTotal(
                 selections.stream().map(Selection::line).toList(), request.customerType(), request.couponCode());
-        Order order = new Order(
-                request.customerFullName(), request.customerAddress(), request.customerPhone(), "new");
+        Order order = new Order(customers.resolve(request), "new");
         orderRepository.save(order);
         for (Selection selection : selections) {
             Product product = selection.product();
             orderItemRepository.save(new OrderItem(
-                    order.getId(), product.getName(), product.getPrice(), selection.quantity()));
+                    order.getId(), product, selection.quantity()));
         }
         events.publishEvent(new OrderConfirmation.Placed(order.getId(), total));
         return order;
